@@ -38,6 +38,45 @@ WIN2DAY_COLUMNS = frozendict({
     'xAnzahl_4_8': 'ZZ - Gewinne', 'xQuote_4_8': 'ZZ - Betrag',
 })
 
+# Internal (German) column names -> published English column names, in output order.
+OUTPUT_COLUMNS = frozendict({
+    'Datum': 'date',
+    'Zahl 1': 'number_1',
+    'Zahl 2': 'number_2',
+    'Zahl 3': 'number_3',
+    'Zahl 4': 'number_4',
+    'Zahl 5': 'number_5',
+    'Zahl 6': 'number_6',
+    'Zusatzzahl': 'bonus_number',
+    'Gesamt - Ausbezahlt': 'total_paid_out',
+    '6er - Gewinne': 'match6_winners',
+    '6er - Betrag': 'match6_prize',
+    '6er - Ausbezahlt': 'match6_paid_out',
+    '5er ZZ - Gewinne': 'match5_bonus_winners',
+    '5er ZZ - Betrag': 'match5_bonus_prize',
+    '5er ZZ - Ausbezahlt': 'match5_bonus_paid_out',
+    '5er - Gewinne': 'match5_winners',
+    '5er - Betrag': 'match5_prize',
+    '5er - Ausbezahlt': 'match5_paid_out',
+    '4er ZZ - Gewinne': 'match4_bonus_winners',
+    '4er ZZ - Betrag': 'match4_bonus_prize',
+    '4er ZZ - Ausbezahlt': 'match4_bonus_paid_out',
+    '4er - Gewinne': 'match4_winners',
+    '4er - Betrag': 'match4_prize',
+    '4er - Ausbezahlt': 'match4_paid_out',
+    '3er ZZ - Gewinne': 'match3_bonus_winners',
+    '3er ZZ - Betrag': 'match3_bonus_prize',
+    '3er ZZ - Ausbezahlt': 'match3_bonus_paid_out',
+    '3er - Gewinne': 'match3_winners',
+    '3er - Betrag': 'match3_prize',
+    '3er - Ausbezahlt': 'match3_paid_out',
+    'ZZ - Gewinne': 'bonus_only_winners',
+    'ZZ - Betrag': 'bonus_only_prize',
+    'ZZ - Ausbezahlt': 'bonus_only_paid_out',
+    '6er - Pott Start': 'match6_jackpot_carryover',
+    '6er - Pott Bonus': 'match6_jackpot_increase',
+})
+
 # Spellings of multi-jackpot markers in the source data -> canonical form.
 JACKPOT_ALIASES = frozendict({'2JP': 'DJP', '2 JP': 'DJP', '3 JP': '3JP', '3-JP': '3JP', '0': 'JP'})
 
@@ -296,7 +335,7 @@ def generate(
     cols = ['Zahl 1', 'Zahl 2', 'Zahl 3', 'Zahl 4', 'Zahl 5', 'Zahl 6']
     df[cols] = np.sort(df[cols].values, axis=1)
 
-    df.columns = [c.replace('Gewinne', 'Gewinner') for c in df.columns]
+    df = df[list(OUTPUT_COLUMNS)].rename(columns=OUTPUT_COLUMNS)
 
     df.to_csv(output_path, index=False)
 

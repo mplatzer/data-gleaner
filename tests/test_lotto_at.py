@@ -30,14 +30,14 @@ def rebuilt(tmp_path_factory):
 def test_matches_committed_history(rebuilt):
     committed = pd.read_csv(lotto_at.DEFAULT_OUTPUT, dtype=str)
     # The archived 2025 file is a snapshot from September 2025, so compare up to its last draw.
-    committed = committed[committed["Datum"] <= rebuilt["Datum"].max()].reset_index(drop=True)
+    committed = committed[committed["date"] <= rebuilt["date"].max()].reset_index(drop=True)
     pd.testing.assert_frame_equal(rebuilt, committed)
 
 
 def test_sanity(rebuilt):
-    assert rebuilt["Datum"].is_unique
-    assert rebuilt["Datum"].is_monotonic_decreasing
-    numbers = rebuilt[[f"Zahl {i}" for i in range(1, 7)]].astype(int)
+    assert rebuilt["date"].is_unique
+    assert rebuilt["date"].is_monotonic_decreasing
+    numbers = rebuilt[[f"number_{i}" for i in range(1, 7)]].astype(int)
     assert numbers.min().min() >= 1 and numbers.max().max() <= 45
     assert (numbers.diff(axis=1).iloc[:, 1:] > 0).all().all(), "numbers must be sorted and distinct"
 
@@ -45,4 +45,4 @@ def test_sanity(rebuilt):
 def test_unpublished_current_year_is_skipped(tmp_path):
     out = tmp_path / "lotto-history.csv"
     lotto_at.generate(out, fetch=fetch_archived, end_year=LAST_ARCHIVED_YEAR + 1)
-    assert pd.read_csv(out)["Datum"].max() <= f"{LAST_ARCHIVED_YEAR}-12-31"
+    assert pd.read_csv(out)["date"].max() <= f"{LAST_ARCHIVED_YEAR}-12-31"
