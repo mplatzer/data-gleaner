@@ -1,22 +1,62 @@
-import pandas as pd
-import numpy as np
-from io import StringIO
+"""Build the Austrian Lotto 6 aus 45 draw history (1986 until today) as one CSV.
+
+Historic draws (1986-2017) come from the archived files in ``orig/``; draws from
+2018 onwards are downloaded from win2day for every year up to the current one.
+"""
 from datetime import datetime
-import requests
+from io import StringIO
+from pathlib import Path
+from typing import Callable, Optional
+
 import certifi
+import numpy as np
+import pandas as pd
+import requests
+from requests.adapters import HTTPAdapter
+from urllib3.util.retry import Retry
+
+BASE_DIR = Path(__file__).resolve().parent
+ORIG_DIR = BASE_DIR / "orig"
+DEFAULT_OUTPUT = BASE_DIR / "lotto-history.csv"
+WIN2DAY_URL = "https://statics.win2day.at/media/NN_W2D_STAT_Lotto_{year}.csv"
+FIRST_WIN2DAY_YEAR = 2018
 
 
-def _read_csv_with_tls(url: str) -> pd.DataFrame:
-    response = requests.get(url, timeout=30, verify=certifi.where())
+class YearNotPublished(Exception):
+    """The yearly file does not exist (yet), e.g. on New Year's Day before the first draw."""
+
+
+def _session() -> requests.Session:
+    retry = Retry(total=5, backoff_factor=2, status_forcelist=(429, 500, 502, 503, 504))
+    session = requests.Session()
+    session.mount("https://", HTTPAdapter(max_retries=retry))
+    return session
+
+
+def fetch_year(year: int) -> pd.DataFrame:
+    """Download one year of draws from win2day."""
+    with _session() as session:
+        response = session.get(WIN2DAY_URL.format(year=year), timeout=30, verify=certifi.where())
+    if response.status_code == 404:
+        raise YearNotPublished(year)
     response.raise_for_status()
     return pd.read_csv(StringIO(response.text), encoding="latin-1", sep=";", dtype="str")
 
+
 def generate(
-    output_path: str = "lotto-at/lotto-history.csv",
+    output_path: Path | str = DEFAULT_OUTPUT,
+    fetch: Callable[[int], pd.DataFrame] = fetch_year,
+    end_year: Optional[int] = None,
 ):
+    """Write the full history to ``output_path``.
+
+    ``fetch`` and ``end_year`` exist so the tests can run against the archived
+    yearly files in ``orig/`` instead of the network.
+    """
+    end_year = end_year or datetime.now().year
 
     # 1986 - 2010
-    dd = pd.read_csv('lotto-at/orig/lotto-ergebnisse-1986-2010.csv.gz', encoding='latin-1', sep=';')
+    dd = pd.read_csv(ORIG_DIR / 'lotto-ergebnisse-1986-2010.csv.gz', encoding='latin-1', sep=';')
     dd.columns = [f'c{i}' for i in range(dd.shape[1])]
     dd = dd.dropna(how='all', axis=1).dropna(how='all', axis=0)
     dd = dd.loc[~dd['c4'].isna()]
@@ -59,7 +99,7 @@ def generate(
     d1 = dd.copy()
 
     # 2010 - 2017
-    df = pd.read_csv('lotto-at/orig/lotto-ziehungen-2010-2017.csv.gz', encoding='latin-1', sep=';')
+    df = pd.read_csv(ORIG_DIR / 'lotto-ziehungen-2010-2017.csv.gz', encoding='latin-1', sep=';')
     df.columns = [f'c{i}' for i in range(df.shape[1])]
     df = df.dropna(how='all', axis=1).dropna(how='all', axis=0)
     df = df.loc[~df['c4'].isna()]
@@ -111,12 +151,16 @@ def generate(
 
     # 2018 - current year
     dfs = []
-    current_year = datetime.now().year
-    for y in range(2018, current_year + 1):
-        print(y)
-        fn = f'https://statics.win2day.at/media/NN_W2D_STAT_Lotto_{y}.csv'
-        #fn = f'lotto-at/orig/NN_W2D_STAT_Lotto_{y}.csv.gz'
-        df = _read_csv_with_tls(fn)
+    for y in range(FIRST_WIN2DAY_YEAR, end_year + 1):
+        print(y, flush=True)
+        try:
+            df = fetch(y)
+        except YearNotPublished:
+            if y == end_year:
+                # No draw yet this year: nothing to add.
+                print(f"{y}: not published yet, skipping", flush=True)
+                continue
+            raise
         df1 = df.iloc[[(2*i) for i in range(len(df)//2)]].reset_index(drop=True)
         df2 = df.iloc[[(2*i)+1 for i in range(len(df)//2)]].reset_index(drop=True).add_prefix('x')
         dd = pd.concat([df1, df2.drop(columns=['xDatum'])], axis=1)
