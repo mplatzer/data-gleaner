@@ -14,7 +14,7 @@ since 7 September 1986, newest first, one row per draw.
 | `Zusatzzahl` | Bonus number |
 | `Gesamt - Ausbezahlt` | Total paid out across all prize tiers, in EUR |
 | `<tier> - Gewinner` | Number of winners in a tier (`6er`, `5er ZZ`, `5er`, `4er ZZ`, `4er`, `3er ZZ`, `3er`, `ZZ`). For `6er` and `5er ZZ` a jackpot is shown as `JP`, `DJP` (double), `3JP`, `4JP`, … |
-| `<tier> - Betrag` | Prize per winner, in EUR (amounts before 2001 converted from ATS at 13.7602) |
+| `<tier> - Betrag` | Prize per winner, in EUR (amounts before 2001 converted from ATS at the official rate of 13.7603) |
 | `<tier> - Ausbezahlt` | Winners × prize for the tier, in EUR |
 | `6er - Pott Start` | Jackpot carried over from the previous draw, if there was one |
 | `6er - Pott Bonus` | `6er - Betrag` minus `6er - Pott Start` |

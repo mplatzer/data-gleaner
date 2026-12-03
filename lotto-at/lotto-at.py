@@ -199,7 +199,7 @@ def generate(
     for col in df:
         if col.endswith('Betrag'):
             # Use boolean inversion (~idx) for pandas 3 compatibility.
-            df[col] = df[col].where(~idx, (df[col].astype(float) / 13.7602).round(2))
+            df[col] = df[col].where(~idx, (df[col].astype(float) / 13.7603).round(2))
             df[col] = df[col].astype("Float64")
     # Keep jackpot-capable winner columns as strings; only coerce numeric-only ones.
     numeric_winner_cols = [
