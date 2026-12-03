@@ -1,0 +1,35 @@
+name: Test
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+    paths-ignore:
+      - "lotto-at/lotto-history.csv"
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: requirements*.txt
+
+      - run: pip install -r requirements-dev.txt
+
+      - name: Unit tests (archived data, no network)
+        run: pytest -q tests
+
+      - name: Live run against win2day (output is not committed)
+        run: |
+          python lotto-at/lotto-at.py
+          git diff --stat
