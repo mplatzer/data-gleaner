@@ -3,23 +3,43 @@
 Historic draws (1986-2017) come from the archived files in ``orig/``; draws from
 2018 onwards are downloaded from win2day for every year up to the current one.
 """
+from collections.abc import Callable
 from datetime import datetime
 from io import StringIO
 from pathlib import Path
-from typing import Callable, Optional
 
-import certifi
 import numpy as np
 import pandas as pd
-import requests
-from requests.adapters import HTTPAdapter
-from urllib3.util.retry import Retry
+
+# The HTTP stack is only needed for live downloads, not for offline runs and tests.
+lazy import certifi
+lazy import requests
+lazy from requests.adapters import HTTPAdapter
+lazy from urllib3.util.retry import Retry
 
 BASE_DIR = Path(__file__).resolve().parent
 ORIG_DIR = BASE_DIR / "orig"
 DEFAULT_OUTPUT = BASE_DIR / "lotto-history.csv"
 WIN2DAY_URL = "https://statics.win2day.at/media/NN_W2D_STAT_Lotto_{year}.csv"
 FIRST_WIN2DAY_YEAR = 2018
+
+# win2day columns (2018+) -> output columns. Each draw spans two rows; the second
+# row's columns carry an "x" prefix after the rows are paired up.
+WIN2DAY_COLUMNS = frozendict({
+    'Zahl1': 'Zahl 1', 'Zahl2': 'Zahl 2', 'Zahl3': 'Zahl 3',
+    'Zahl4': 'Zahl 4', 'Zahl5': 'Zahl 5', 'Zahl6': 'Zahl 6',
+    'Anzahl_1_5': '6er - Gewinne', 'Quote_1_5': '6er - Betrag',
+    'Anzahl_2_6': '5er ZZ - Gewinne', 'Quote_2_6': '5er ZZ - Betrag',
+    'Anzahl_3_7': '5er - Gewinne', 'Quote_3_7': '5er - Betrag',
+    'Anzahl_4_8': '4er ZZ - Gewinne', 'Quote_4_8': '4er ZZ - Betrag',
+    'xAnzahl_1_5': '4er - Gewinne', 'xQuote_1_5': '4er - Betrag',
+    'xAnzahl_2_6': '3er ZZ - Gewinne', 'xQuote_2_6': '3er ZZ - Betrag',
+    'xAnzahl_3_7': '3er - Gewinne', 'xQuote_3_7': '3er - Betrag',
+    'xAnzahl_4_8': 'ZZ - Gewinne', 'xQuote_4_8': 'ZZ - Betrag',
+})
+
+# Spellings of multi-jackpot markers in the source data -> canonical form.
+JACKPOT_ALIASES = frozendict({'2JP': 'DJP', '2 JP': 'DJP', '3 JP': '3JP', '3-JP': '3JP', '0': 'JP'})
 
 
 class YearNotPublished(Exception):
@@ -46,7 +66,7 @@ def fetch_year(year: int) -> pd.DataFrame:
 def generate(
     output_path: Path | str = DEFAULT_OUTPUT,
     fetch: Callable[[int], pd.DataFrame] = fetch_year,
-    end_year: Optional[int] = None,
+    end_year: int | None = None,
 ):
     """Write the full history to ``output_path``.
 
@@ -168,15 +188,7 @@ def generate(
         dd = dd.drop(columns=['Reihenfolge', 'ZZ', 'Rang_1_5', 'Rang_2_6', 'Rang_3_7', 'Rang_4_8', 'a_1_5', 'a_2_6', 'a_3_7', 'a_4_8', 'Unnamed: 26'])
         dd = dd.drop(columns=['xReihenfolge', 'xZZ', 'xRang_1_5', 'xRang_2_6', 'xRang_3_7', 'xRang_4_8', 'xa_1_5', 'xa_2_6', 'xa_3_7', 'xa_4_8', 'xUnnamed: 26'])
         dd = dd.drop(columns=[f'xZahl{i}' for i in [1,2,3,4,5,6]] + ['xZusatzzahl'])
-        dd = dd.rename(columns={'Zahl1': 'Zahl 1', 'Zahl2': 'Zahl 2', 'Zahl3': 'Zahl 3', 'Zahl4': 'Zahl 4', 'Zahl5': 'Zahl 5', 'Zahl6': 'Zahl 6'})
-        dd = dd.rename(columns={'Anzahl_1_5': '6er - Gewinne', 'Quote_1_5': '6er - Betrag'})
-        dd = dd.rename(columns={'Anzahl_2_6': '5er ZZ - Gewinne', 'Quote_2_6': '5er ZZ - Betrag'})
-        dd = dd.rename(columns={'Anzahl_3_7': '5er - Gewinne', 'Quote_3_7': '5er - Betrag'})
-        dd = dd.rename(columns={'Anzahl_4_8': '4er ZZ - Gewinne', 'Quote_4_8': '4er ZZ - Betrag'})
-        dd = dd.rename(columns={'xAnzahl_1_5': '4er - Gewinne', 'xQuote_1_5': '4er - Betrag'})
-        dd = dd.rename(columns={'xAnzahl_2_6': '3er ZZ - Gewinne', 'xQuote_2_6': '3er ZZ - Betrag'})
-        dd = dd.rename(columns={'xAnzahl_3_7': '3er - Gewinne', 'xQuote_3_7': '3er - Betrag'})
-        dd = dd.rename(columns={'xAnzahl_4_8': 'ZZ - Gewinne', 'xQuote_4_8': 'ZZ - Betrag'})
+        dd = dd.rename(columns=WIN2DAY_COLUMNS)
         for c in [f'Zahl {i}' for i in [1,2,3,4,5,6]] + ['Zusatzzahl']:
             dd[c] = dd[c].astype(int)
         for c in dd.columns:
@@ -211,8 +223,8 @@ def generate(
     ]
     for col in numeric_winner_cols:
         df[col] = pd.to_numeric(df[col], errors='coerce').astype("Int64")
-    df['6er - Gewinne'] = df['6er - Gewinne'].str.strip().replace({'2JP': 'DJP', '2 JP': 'DJP', '3 JP': '3JP', '3-JP': '3JP', '0': 'JP'})
-    df['5er ZZ - Gewinne'] = df['5er ZZ - Gewinne'].str.strip().replace({'2JP': 'DJP', '2 JP': 'DJP', '3 JP': '3JP', '3-JP': '3JP', '0': 'JP'})
+    df['6er - Gewinne'] = df['6er - Gewinne'].str.strip().replace(JACKPOT_ALIASES)
+    df['5er ZZ - Gewinne'] = df['5er ZZ - Gewinne'].str.strip().replace(JACKPOT_ALIASES)
     df['4er ZZ - Gewinne'] = df['4er ZZ - Gewinne'].astype("Int64")
     df['4er - Gewinne'] = df['4er - Gewinne'].astype("Int64")
     df['3er ZZ - Gewinne'] = df['3er ZZ - Gewinne'].astype("Int64")

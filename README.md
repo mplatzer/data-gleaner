@@ -36,7 +36,7 @@ regenerates the CSV and commits it when it changed. It can also be started by ha
 Dependencies are managed with [uv](https://docs.astral.sh/uv/) (`pyproject.toml` + `uv.lock`).
 
 ```sh
-uv sync                          # creates .venv with Python 3.13 and the locked dependencies
+uv sync                          # creates .venv with Python 3.15 and the locked dependencies
 uv run lotto-at/lotto-at.py      # rewrites lotto-at/lotto-history.csv
 uv run pytest                    # offline regression test against the archived files
 ```
