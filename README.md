@@ -9,17 +9,20 @@ since 7 September 1986, newest first, one row per draw.
 
 | Column | Meaning |
 | --- | --- |
-| `Datum` | Draw date (YYYY-MM-DD) |
-| `Zahl 1` … `Zahl 6` | The six winning numbers, sorted ascending |
-| `Zusatzzahl` | Bonus number |
-| `Gesamt - Ausbezahlt` | Total paid out across all prize tiers, in EUR |
-| `<tier> - Gewinner` | Number of winners in a tier (`6er`, `5er ZZ`, `5er`, `4er ZZ`, `4er`, `3er ZZ`, `3er`, `ZZ`). For `6er` and `5er ZZ` a jackpot is shown as `JP`, `DJP` (double), `3JP`, `4JP`, … |
-| `<tier> - Betrag` | Prize per winner, in EUR (amounts before 2001 converted from ATS at the official rate of 13.7603) |
-| `<tier> - Ausbezahlt` | Winners × prize for the tier, in EUR |
-| `6er - Pott Start` | Jackpot carried over from the previous draw, if there was one |
-| `6er - Pott Bonus` | `6er - Betrag` minus `6er - Pott Start` |
+| `date` | Draw date (YYYY-MM-DD) |
+| `number_1` … `number_6` | The six winning numbers, sorted ascending |
+| `bonus_number` | Bonus number (Zusatzzahl) |
+| `total_paid_out` | Total paid out across all prize tiers, in EUR |
+| `<tier>_winners` | Number of winners in a tier. For `match6` and `match5_bonus` a jackpot (no winner) is shown as `JP`, `DJP` (double), `3JP`, `4JP`, … |
+| `<tier>_prize` | Prize per winner, in EUR (amounts before 2001 converted from ATS at the official rate of 13.7603) |
+| `<tier>_paid_out` | Winners × prize for the tier, in EUR |
+| `match6_jackpot_carryover` | Jackpot carried over from the previous draw, if there was one |
+| `match6_jackpot_increase` | `match6_prize` minus `match6_jackpot_carryover` |
 
-Tiers that did not exist yet (for example `4er ZZ` before 2011) are empty.
+The tiers are `match6` (6 correct), `match5_bonus` (5 + bonus number), `match5`, `match4_bonus`, `match4`,
+`match3_bonus`, `match3` and `bonus_only` (bonus number only; "ZZ" in the source data).
+
+Tiers that did not exist yet (for example `match4_bonus` before 2011) are empty.
 
 ### Sources
 
